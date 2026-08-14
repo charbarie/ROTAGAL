@@ -436,7 +436,8 @@ export function App() {
       <footer id="contacto">
         <div className="foot-inner">
           <div className="footer-brand">
-            <img className="footer-logo" src="/brand-logo.png" alt="ROTAGAL" />
+            <img className="footer-logo"  src={`${import.meta.env.BASE_URL}brand-logo.png`}
+              alt="ROTAGAL" />
             <p>Catálogo online y pedidos directos.</p>
           </div>
           <div className="footer-contact">
