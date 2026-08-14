@@ -175,8 +175,12 @@ export function App() {
       <header className="header">
         <div className="head-inner">
           <a className="brand" href="#catalogo" aria-label="ROTAGAL, ir al catálogo">
-            <img className="brand-logo" src="/brand-logo.png" alt="" />
-          </a>
+  <img
+    className="brand-logo"
+    src={`${import.meta.env.BASE_URL}brand-logo.png`}
+    alt="ROTAGAL"
+  />
+</a>
           <div className="search desktop">
             <Search aria-hidden="true" />
             <input
