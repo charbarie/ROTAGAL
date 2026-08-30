@@ -178,12 +178,12 @@ export function App() {
       <header className="header">
         <div className="head-inner">
           <a className="brand" href="#catalogo" aria-label="ROTAGAL, ir al catálogo">
-  <img
-    className="brand-logo"
-    src={`${import.meta.env.BASE_URL}brand-logo.png`}
-    alt="ROTAGAL"
-  />
-</a>
+            <img
+              className="brand-logo"
+              src={`${import.meta.env.BASE_URL}brand-logo.png`}
+              alt="ROTAGAL"
+            />
+          </a>
           <div className="search desktop">
             <Search aria-hidden="true" />
             <input
@@ -439,8 +439,11 @@ export function App() {
       <footer id="contacto">
         <div className="foot-inner">
           <div className="footer-brand">
-            <img className="footer-logo"  src={`${import.meta.env.BASE_URL}brand-logo.png`}
-              alt="ROTAGAL" />
+            <img
+              className="footer-logo"
+              src={`${import.meta.env.BASE_URL}brand-logo.png`}
+              alt="ROTAGAL"
+            />
             <p>Catálogo online y pedidos directos.</p>
           </div>
           <div className="footer-contact">

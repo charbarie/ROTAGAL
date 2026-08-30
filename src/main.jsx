@@ -5,7 +5,9 @@ import './index.css'
 
 const basePath = import.meta.env.BASE_URL.replace(/\/+$/, '')
 const currentPath = window.location.pathname.replace(/\/+$/, '')
-const isCargaRoute = currentPath === `${basePath}/carga` || currentPath === '/carga'
+const currentHash = window.location.hash.replace(/^#\/?/, '').replace(/\/+$/, '')
+const isCargaRoute =
+  currentPath === `${basePath}/carga` || currentPath === '/carga' || currentHash === 'carga'
 // Esta entrada sólo selecciona la aplicación; no participa del hot reload de componentes.
 // eslint-disable-next-line react-refresh/only-export-components
 const CargaApp = lazy(() =>
