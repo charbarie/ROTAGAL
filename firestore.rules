@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owns(data) { return signedIn() && data.userId == request.auth.uid; }
+    function validUpload() {
+      return request.resource.data.keys().hasAll(['userId','userEmail','batchId','csv','photos','photoCount','rowCount','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['userId','userEmail','batchId','csv','photos','photoCount','rowCount','status','createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userEmail == request.auth.token.email
+        && request.resource.data.batchId is string
+        && request.resource.data.csv is map
+        && request.resource.data.csv.name is string
+        && request.resource.data.csv.url is string
+        && request.resource.data.csv.size is int
+        && request.resource.data.photos is list
+        && request.resource.data.photoCount == request.resource.data.photos.size()
+        && request.resource.data.rowCount is int
+        && request.resource.data.rowCount >= 0
+        && request.resource.data.status == 'pendiente'
+        && request.resource.data.createdAt == request.time;
+    }
+    match /cargas/{id} {
+      allow create: if signedIn() && validUpload();
+      allow read: if owns(resource.data);
+      allow update, delete: if false;
+    }
+    match /productos/{productId} {
+      allow read: if true;
+      allow create, update: if signedIn()
+        && request.resource.data.id == productId
+        && request.resource.data.code is string
+        && request.resource.data.name is string
+        && request.resource.data.category is string
+        && request.resource.data.price is number
+        && request.resource.data.stock is number
+        && request.resource.data.active is bool;
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

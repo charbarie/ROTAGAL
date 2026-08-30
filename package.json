@@ -10,10 +10,12 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test src/catalog.test.js src/utils/cartStorage.test.js src/utils/catalogFilters.test.js src/utils/orders.test.js"
+    "test": "node --test src/catalog.test.js src/utils/cartStorage.test.js src/utils/catalogFilters.test.js src/utils/catalogUpload.test.js src/utils/orders.test.js"
   },
   "dependencies": {
+    "firebase": "^12.17.1",
     "lucide-react": "^0.468.0",
+    "papaparse": "^5.5.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

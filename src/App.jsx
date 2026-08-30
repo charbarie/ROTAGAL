@@ -15,13 +15,14 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { ALL_CATEGORIES, categories, products } from './catalog'
+import { ALL_CATEGORIES } from './catalog'
 import { CartDrawer } from './components/CartDrawer'
 import { CheckoutModal } from './components/CheckoutModal'
 import { FiltersSheet } from './components/FiltersSheet'
 import { ProductCard } from './components/ProductCard'
 import { ProductModal } from './components/ProductModal'
 import { useCart } from './hooks/useCart'
+import { useCatalog } from './hooks/useCatalog'
 import { filterAndSortProducts } from './utils/catalogFilters'
 import { formatMoney } from './utils/currency'
 
@@ -37,6 +38,7 @@ const SORT_OPTIONS = [
 ]
 
 export function App() {
+  const { products, categories } = useCatalog()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState(ALL_CATEGORIES)
   const [sort, setSort] = useState('name-asc')
@@ -51,7 +53,8 @@ export function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const desktopSearchRef = useRef(null)
   const mobileSearchRef = useRef(null)
-  const { cart, count, total, add, increment, decrement, remove, clear, quantityFor } = useCart()
+  const { cart, count, total, add, increment, decrement, remove, clear, quantityFor } =
+    useCart(products)
 
   function focusSearch() {
     const input = window.matchMedia('(max-width: 700px)').matches
@@ -99,7 +102,7 @@ export function App() {
       allCategories: ALL_CATEGORIES,
       sort,
     })
-  }, [search, category, sort])
+  }, [products, search, category, sort])
 
   const categoriesWithCount = useMemo(
     () =>
@@ -107,7 +110,7 @@ export function App() {
         ...item,
         count: products.filter((product) => product.categoryId === item.id).length,
       })),
-    [],
+    [categories, products],
   )
 
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE))

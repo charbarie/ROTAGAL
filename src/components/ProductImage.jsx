@@ -15,7 +15,7 @@ export function ProductImage({ product, priority = false }) {
   return (
     <img
       className="pimg"
-      src={`${import.meta.env.BASE_URL}products/${product.image}.jpg`}
+      src={product.imageUrl || `${import.meta.env.BASE_URL}products/${product.image}.jpg`}
       alt={product.name}
       loading={priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : 'auto'}

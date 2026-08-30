@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { productsById } from '../catalog'
+import { productsById as localProductsById } from '../catalog'
 import { normalizeStoredCart } from '../utils/cartStorage'
 
 const STORAGE_KEY = 'rotagal-cart-v2'
@@ -8,17 +8,21 @@ const LEGACY_STORAGE_KEY = 'rotagal-cart'
 function readCart() {
   try {
     const current = localStorage.getItem(STORAGE_KEY)
-    if (current) return normalizeStoredCart(JSON.parse(current), productsById)
+    if (current) return normalizeStoredCart(JSON.parse(current), localProductsById)
 
     const legacy = localStorage.getItem(LEGACY_STORAGE_KEY)
-    return legacy ? normalizeStoredCart(JSON.parse(legacy), productsById) : []
+    return legacy ? normalizeStoredCart(JSON.parse(legacy), localProductsById) : []
   } catch {
     return []
   }
 }
 
-export function useCart() {
+export function useCart(products) {
   const [items, setItems] = useState(readCart)
+  const productsById = useMemo(
+    () => new Map(products.map((product) => [product.id, product])),
+    [products],
+  )
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
@@ -60,7 +64,7 @@ export function useCart() {
           return product ? { ...product, quantity: item.quantity } : null
         })
         .filter(Boolean),
-    [items],
+    [items, productsById],
   )
 
   const count = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart])

@@ -2,6 +2,8 @@
 
 Catálogo responsive con 566 productos, búsqueda, filtros, paginación, carrito persistente y preparación de pedidos.
 
+El proyecto final también incluye el portal operativo de carga en `/carga`, con autenticación, CSV, fotografías y almacenamiento en Firebase. Sin variables de Firebase, el portal funciona en modo demostración.
+
 ## Desarrollo
 
 ```bash
@@ -27,6 +29,18 @@ Para enviar los pedidos automáticamente, copiá `.env.example` como `.env` y co
 ```env
 VITE_ORDER_API_URL=https://tu-api.com/pedidos
 ```
+
+Para activar el portal de carga, completá también las variables `VITE_FIREBASE_*` incluidas en `.env.example`. En Firebase deben estar habilitados Authentication (Email/Password), Firestore y Storage.
+
+El CSV de inventario se publica desde `/carga` en la colección `productos`. Las fotografías son opcionales y se asocian por nombre de archivo: por ejemplo, `001.jpg` corresponde al producto con `Clave` `001`. El catálogo público lee los productos activos desde Firebase y conserva los datos locales como respaldo si la conexión no está configurada o falla.
+
+El portal valida el archivo completo antes de publicar. El CSV debe ser UTF-8, estar separado por comas y contener estas columnas (puede incluir otras adicionales):
+
+```text
+Clave,Unidad,Nombre del producto,Cantidad,Precio de Venta,Categoría
+```
+
+No se publican archivos con claves vacías o repetidas, nombres vacíos, stock negativo ni precios inválidos. Una categoría vacía se publica como `VARIOS`.
 
 El frontend hará un `POST` JSON y vaciará el carrito solamente después de recibir una respuesta HTTP exitosa. Las claves privadas deben permanecer en el backend, nunca en variables `VITE_*`.
 
