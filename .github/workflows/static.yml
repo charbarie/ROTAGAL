@@ -29,6 +29,16 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # Firebase's web configuration is public client-side configuration.
+          # It must be present while Vite builds the GitHub Pages bundle;
+          # the local .env file is intentionally not committed.
+          VITE_FIREBASE_API_KEY: AIzaSyBnUHom-cMNUxtqzvtL9f5HUgfLG0eXbvQ
+          VITE_FIREBASE_AUTH_DOMAIN: rotagal.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: rotagal
+          VITE_FIREBASE_STORAGE_BUCKET: rotagal.firebasestorage.app
+          VITE_FIREBASE_MESSAGING_SENDER_ID: '253488075089'
+          VITE_FIREBASE_APP_ID: '1:253488075089:web:c67ba87e06009b28d80370'
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
