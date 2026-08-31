@@ -1496,6 +1496,16 @@ select:focus-visible,
   font-size: 14px !important;
   line-height: 1.55;
 }
+.catalog-sync {
+  display: inline-flex;
+  margin-top: 8px !important;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fff7db;
+  color: #8a5a00 !important;
+  font-size: 12px !important;
+  font-weight: 800;
+}
 .results-count {
   margin-top: 5px !important;
   color: var(--muted) !important;

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  analyzeCatalogUpload,
+  fileProductCode,
   parseInventoryNumber,
   REQUIRED_CSV_COLUMNS,
   validateInventoryCsv,
@@ -40,5 +42,35 @@ describe('carga de inventario', () => {
     )
     assert.match(invalid.errors.join(' '), /Clave duplicada/)
     assert.match(invalid.errors.join(' '), /Cantidad inválida/)
+  })
+
+  it('asocia fotografías por el código exacto del archivo', () => {
+    assert.equal(fileProductCode(' 366.JPG '), '366')
+    const result = analyzeCatalogUpload({
+      rows: [validRow, { ...validRow, Clave: '366' }],
+      photoNames: ['366.jpg', 'sin-producto.png'],
+      existingProducts: [{ id: '001', code: '001', active: true }],
+      mode: 'update',
+    })
+    assert.deepEqual(result, {
+      created: 1,
+      updated: 1,
+      deactivated: 0,
+      matchedPhotos: 1,
+      unmatchedPhotos: ['sin-producto.png'],
+      duplicatePhotoCodes: [],
+      newWithoutPhoto: 0,
+    })
+  })
+
+  it('sólo desactiva ausentes al reemplazar el catálogo completo', () => {
+    const existingProducts = [
+      { id: '001', code: '001', active: true },
+      { id: '002', code: '002', active: true },
+    ]
+    const update = analyzeCatalogUpload({ rows: [validRow], existingProducts, mode: 'update' })
+    const replace = analyzeCatalogUpload({ rows: [validRow], existingProducts, mode: 'replace' })
+    assert.equal(update.deactivated, 0)
+    assert.equal(replace.deactivated, 1)
   })
 })

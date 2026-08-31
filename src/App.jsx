@@ -38,7 +38,7 @@ const SORT_OPTIONS = [
 ]
 
 export function App() {
-  const { products, categories } = useCatalog()
+  const { products, categories, loading } = useCatalog()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState(ALL_CATEGORIES)
   const [sort, setSort] = useState('name-asc')
@@ -265,6 +265,11 @@ export function App() {
             <em>CATÁLOGO</em>
             <h1 id="catalog-title">Encontrá lo que buscás</h1>
             <p className="catalog-copy">Elegí tus productos y confirmá el pedido por WhatsApp.</p>
+            {loading && (
+              <p className="catalog-sync" role="status">
+                Actualizando catálogo…
+              </p>
+            )}
             <p className="results-count" aria-live="polite">
               {filteredProducts.length} producto{filteredProducts.length === 1 ? '' : 's'}
               {selectedCategory ? ` · ${selectedCategory}` : ''}

@@ -11,6 +11,12 @@ export function cleanCsvValue(value) {
   return String(value ?? '').trim()
 }
 
+export function fileProductCode(name) {
+  return cleanCsvValue(name)
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+}
+
 export function parseInventoryNumber(value) {
   const raw = cleanCsvValue(value).replace(/\s/g, '')
   if (!raw) return Number.NaN
@@ -65,4 +71,43 @@ export function validateInventoryCsv(rows, fields = []) {
   })
 
   return { errors, validRows, missingColumns }
+}
+
+export function analyzeCatalogUpload({ rows, photoNames = [], existingProducts = [], mode }) {
+  const incomingCodes = new Set(rows.map((row) => cleanCsvValue(row.Clave)))
+  const existingByCode = new Map(
+    existingProducts.map((product) => [cleanCsvValue(product.code || product.id), product]),
+  )
+  const photoCodes = photoNames.map(fileProductCode)
+  const photoCounts = new Map()
+  photoCodes.forEach((code) => photoCounts.set(code, (photoCounts.get(code) || 0) + 1))
+
+  const matchedPhotoCodes = [...new Set(photoCodes.filter((code) => incomingCodes.has(code)))]
+  const unmatchedPhotos = photoNames.filter((_, index) => !incomingCodes.has(photoCodes[index]))
+  const duplicatePhotoCodes = [...photoCounts]
+    .filter(([, count]) => count > 1)
+    .map(([code]) => code)
+  const created = [...incomingCodes].filter((code) => !existingByCode.has(code))
+  const updated = [...incomingCodes].filter((code) => existingByCode.has(code))
+  const deactivated =
+    mode === 'replace'
+      ? existingProducts.filter(
+          (product) =>
+            product.active !== false &&
+            !incomingCodes.has(cleanCsvValue(product.code || product.id)),
+        )
+      : []
+  const newWithoutPhoto = created.filter(
+    (code) => !matchedPhotoCodes.includes(code) && !existingByCode.get(code)?.imageUrl,
+  )
+
+  return {
+    created: created.length,
+    updated: updated.length,
+    deactivated: deactivated.length,
+    matchedPhotos: matchedPhotoCodes.length,
+    unmatchedPhotos,
+    duplicatePhotoCodes,
+    newWithoutPhoto: newWithoutPhoto.length,
+  }
 }

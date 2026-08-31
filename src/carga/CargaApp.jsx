@@ -3,18 +3,28 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebas
 import { addDoc, collection, doc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import Papa from 'papaparse'
-import { CheckCircle2, FileSpreadsheet, Image, LogOut, Trash2, UploadCloud } from 'lucide-react'
-import { cleanCsvValue, parseInventoryNumber, validateInventoryCsv } from '../utils/catalogUpload'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileSpreadsheet,
+  Image,
+  LogOut,
+  ShieldCheck,
+  Trash2,
+  UploadCloud,
+} from 'lucide-react'
+import {
+  analyzeCatalogUpload,
+  cleanCsvValue,
+  fileProductCode,
+  parseInventoryNumber,
+  validateInventoryCsv,
+} from '../utils/catalogUpload'
 import { auth, db, firebaseReady, storage } from './firebase'
 import './carga.css'
 
 const bytes = (value) => `${(value / 1024 / 1024).toFixed(value > 1048576 ? 1 : 2)} MB`
 const clean = cleanCsvValue
-const fileCode = (name) =>
-  clean(name)
-    .replace(/\.[^.]+$/, '')
-    .toLowerCase()
-
 function csvProduct(row, imageUrls, batchId) {
   const code = clean(row.Clave)
   const category = clean(row.Categoría) || 'VARIOS'
@@ -35,19 +45,21 @@ function csvProduct(row, imageUrls, batchId) {
   }
 }
 
-async function publishCatalog(rows, uploaded, batchId) {
+async function publishCatalog(rows, uploaded, batchId, mode) {
   const validRows = rows.filter((row) => clean(row.Clave) && clean(row['Nombre del producto']))
-  const imageUrls = new Map(uploaded.map((photo) => [fileCode(photo.name), photo.url]))
+  const imageUrls = new Map(uploaded.map((photo) => [fileProductCode(photo.name), photo.url]))
   const incomingIds = new Set(validRows.map((row) => clean(row.Clave)))
   const existing = await getDocs(collection(db, 'productos'))
   const writes = [
-    ...existing.docs
-      .filter((item) => !incomingIds.has(item.id))
-      .map((item) => ({
-        ref: item.ref,
-        data: { active: false, updatedAt: serverTimestamp() },
-        merge: true,
-      })),
+    ...(mode === 'replace'
+      ? existing.docs
+          .filter((item) => !incomingIds.has(item.id))
+          .map((item) => ({
+            ref: item.ref,
+            data: { active: false, updatedAt: serverTimestamp() },
+            merge: true,
+          }))
+      : []),
     ...validRows.map((row) => ({
       ref: doc(db, 'productos', clean(row.Clave)),
       data: csvProduct(row, imageUrls, batchId),
@@ -75,7 +87,7 @@ function Logo() {
   )
 }
 
-function Login({ onDemo }) {
+function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -85,7 +97,8 @@ function Login({ onDemo }) {
     setError('')
     setLoading(true)
     if (!firebaseReady) {
-      onDemo({ email: email || 'usuario@rotagal.com', uid: 'demo-user' })
+      setError('Firebase no está configurado. El acceso y las publicaciones están bloqueados.')
+      setLoading(false)
       return
     }
     try {
@@ -114,7 +127,7 @@ function Login({ onDemo }) {
           <p>Ingresá con tu cuenta para continuar al portal.</p>
           {!firebaseReady && (
             <div className="carga-alert">
-              Modo demostración activo. Configurá Firebase para conectar el acceso real.
+              Firebase no está configurado. No se permiten publicaciones simuladas.
             </div>
           )}
           <label>
@@ -169,6 +182,8 @@ function Dashboard({ user, onLogout }) {
     [photos, setPhotos] = useState([]),
     [rows, setRows] = useState([])
   const [validationErrors, setValidationErrors] = useState([])
+  const [mode, setMode] = useState('update')
+  const [review, setReview] = useState(null)
   const [error, setError] = useState(''),
     [status, setStatus] = useState('idle'),
     [progress, setProgress] = useState(0)
@@ -193,6 +208,7 @@ function Dashboard({ user, onLogout }) {
         const nextErrors = [...structuralErrors, ...validation.errors]
         setCsv(file)
         setRows(validation.validRows)
+        setReview(null)
         setValidationErrors(nextErrors)
         setError(
           nextErrors.length
@@ -215,49 +231,68 @@ function Dashboard({ user, onLogout }) {
           list.findIndex((other) => other.name === file.name && other.size === file.size) === index,
       ),
     )
+    setReview(null)
   }
-  async function upload() {
+  async function prepareReview() {
     if (!csv) return setError('Adjuntá el archivo CSV.')
     if (validationErrors.length) return setError('Corregí los errores del CSV antes de publicarlo.')
+    if (!firebaseReady || !db)
+      return setError(
+        'Firebase no está conectado. La publicación fue bloqueada para proteger tus datos.',
+      )
+    setError('')
+    setStatus('reviewing')
+    try {
+      const existing = await getDocs(collection(db, 'productos'))
+      setReview(
+        analyzeCatalogUpload({
+          rows,
+          photoNames: photos.map((photo) => photo.name),
+          existingProducts: existing.docs.map((item) => ({ id: item.id, ...item.data() })),
+          mode,
+        }),
+      )
+      setStatus('review')
+    } catch (cause) {
+      console.error(cause)
+      setError('No pudimos preparar la vista previa. Intentá nuevamente.')
+      setStatus('idle')
+    }
+  }
+  async function upload() {
+    if (!review) return prepareReview()
     setError('')
     setStatus('uploading')
     setProgress(5)
     try {
-      if (!firebaseReady) {
-        for (const value of [25, 50, 75, 100]) {
-          await new Promise((resolve) => setTimeout(resolve, 150))
-          setProgress(value)
-        }
-      } else {
-        const batchId = `${Date.now()}-${user.uid}`,
-          csvRef = ref(storage, `cargas/${user.uid}/${batchId}/${csv.name}`)
-        await uploadBytes(csvRef, csv)
-        setProgress(25)
-        const uploaded = []
-        for (let index = 0; index < photos.length; index++) {
-          const photoRef = ref(storage, `cargas/${user.uid}/${batchId}/fotos/${photos[index].name}`)
-          await uploadBytes(photoRef, photos[index])
-          uploaded.push({
-            name: photos[index].name,
-            size: photos[index].size,
-            url: await getDownloadURL(photoRef),
-          })
-          setProgress(25 + Math.round(((index + 1) / photos.length) * 65))
-        }
-        await publishCatalog(rows, uploaded, batchId)
-        await addDoc(collection(db, 'cargas'), {
-          userId: user.uid,
-          userEmail: user.email,
-          batchId,
-          csv: { name: csv.name, size: csv.size, url: await getDownloadURL(csvRef) },
-          photos: uploaded,
-          photoCount: photos.length,
-          rowCount: rows.length,
-          status: 'pendiente',
-          createdAt: serverTimestamp(),
+      const batchId = `${Date.now()}-${user.uid}`,
+        csvRef = ref(storage, `cargas/${user.uid}/${batchId}/${csv.name}`)
+      await uploadBytes(csvRef, csv)
+      setProgress(25)
+      const uploaded = []
+      for (let index = 0; index < photos.length; index++) {
+        const photoRef = ref(storage, `cargas/${user.uid}/${batchId}/fotos/${photos[index].name}`)
+        await uploadBytes(photoRef, photos[index])
+        uploaded.push({
+          name: photos[index].name,
+          size: photos[index].size,
+          url: await getDownloadURL(photoRef),
         })
-        setProgress(100)
+        setProgress(25 + Math.round(((index + 1) / photos.length) * 65))
       }
+      await publishCatalog(rows, uploaded, batchId, mode)
+      await addDoc(collection(db, 'cargas'), {
+        userId: user.uid,
+        userEmail: user.email,
+        batchId,
+        csv: { name: csv.name, size: csv.size, url: await getDownloadURL(csvRef) },
+        photos: uploaded,
+        photoCount: photos.length,
+        rowCount: rows.length,
+        status: 'pendiente',
+        createdAt: serverTimestamp(),
+      })
+      setProgress(100)
       setStatus('success')
     } catch (cause) {
       console.error(cause)
@@ -270,6 +305,8 @@ function Dashboard({ user, onLogout }) {
     setPhotos([])
     setRows([])
     setValidationErrors([])
+    setMode('update')
+    setReview(null)
     setError('')
     setStatus('idle')
     setProgress(0)
@@ -288,7 +325,7 @@ function Dashboard({ user, onLogout }) {
       <main className="carga-main">
         <span className="carga-eyebrow">Nueva operación</span>
         <h1>Carga de catálogo</h1>
-        <p>El CSV publica las cards; las fotografías son opcionales y se asocian por Clave.</p>
+        <p>Revisá los cambios antes de publicar. Las fotografías se asocian por Clave.</p>
         {status === 'success' ? (
           <section className="carga-success">
             <CheckCircle2 size={52} />
@@ -319,6 +356,7 @@ function Dashboard({ user, onLogout }) {
                         setCsv(null)
                         setRows([])
                         setValidationErrors([])
+                        setReview(null)
                         setError('')
                       }}
                     >
@@ -329,7 +367,38 @@ function Dashboard({ user, onLogout }) {
               </article>
               <article className="carga-card">
                 <h2>
-                  <span>2</span> Fotografías (opcional)
+                  <span>2</span> Tipo de publicación
+                </h2>
+                <div className="carga-modes">
+                  <button
+                    type="button"
+                    className={mode === 'update' ? 'active' : ''}
+                    onClick={() => {
+                      setMode('update')
+                      setReview(null)
+                    }}
+                  >
+                    <b>Actualizar productos</b>
+                    <small>
+                      Agrega o modifica las filas del CSV sin ocultar los demás productos.
+                    </small>
+                  </button>
+                  <button
+                    type="button"
+                    className={mode === 'replace' ? 'active danger' : ''}
+                    onClick={() => {
+                      setMode('replace')
+                      setReview(null)
+                    }}
+                  >
+                    <b>Reemplazar catálogo completo</b>
+                    <small>Oculta cualquier producto que no esté incluido en este CSV.</small>
+                  </button>
+                </div>
+              </article>
+              <article className="carga-card">
+                <h2>
+                  <span>3</span> Fotografías (opcional)
                 </h2>
                 <Drop onFiles={choosePhotos} />
                 {previews.length > 0 && (
@@ -338,7 +407,10 @@ function Dashboard({ user, onLogout }) {
                       <div className="carga-preview" key={`${file.name}-${file.size}`}>
                         <img src={url} alt={file.name} />
                         <button
-                          onClick={() => setPhotos((items) => items.filter((_, i) => i !== index))}
+                          onClick={() => {
+                            setPhotos((items) => items.filter((_, i) => i !== index))
+                            setReview(null)
+                          }}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -349,7 +421,7 @@ function Dashboard({ user, onLogout }) {
               </article>
             </section>
             <aside className="carga-summary">
-              <h2>Resumen de publicación</h2>
+              <h2>{review ? 'Vista previa confirmada' : 'Resumen de publicación'}</h2>
               <p>
                 <span>Productos válidos</span>
                 <b>{rows.length}</b>
@@ -359,9 +431,52 @@ function Dashboard({ user, onLogout }) {
                 <b>{photos.length}</b>
               </p>
               <p>
+                <span>Modo</span>
+                <b>{mode === 'update' ? 'Actualizar' : 'Reemplazar todo'}</b>
+              </p>
+              <p>
                 <span>Peso total</span>
                 <b>{bytes((csv?.size || 0) + photos.reduce((sum, file) => sum + file.size, 0))}</b>
               </p>
+              {review && (
+                <div className="carga-review">
+                  <p>
+                    <span>Nuevos</span>
+                    <b>{review.created}</b>
+                  </p>
+                  <p>
+                    <span>Actualizados</span>
+                    <b>{review.updated}</b>
+                  </p>
+                  <p>
+                    <span>Fotos asociadas</span>
+                    <b>{review.matchedPhotos}</b>
+                  </p>
+                  <p className={review.deactivated ? 'danger' : ''}>
+                    <span>Quedarán inactivos</span>
+                    <b>{review.deactivated}</b>
+                  </p>
+                  {review.unmatchedPhotos.length > 0 && (
+                    <div className="carga-warning">
+                      <AlertTriangle size={18} />
+                      <span>Fotos sin producto: {review.unmatchedPhotos.join(', ')}</span>
+                    </div>
+                  )}
+                  {review.duplicatePhotoCodes.length > 0 && (
+                    <div className="carga-warning">
+                      <AlertTriangle size={18} />
+                      <span>
+                        Códigos de foto repetidos: {review.duplicatePhotoCodes.join(', ')}
+                      </span>
+                    </div>
+                  )}
+                  {review.newWithoutPhoto > 0 && (
+                    <div className="carga-note">
+                      {review.newWithoutPhoto} productos nuevos no tienen una foto seleccionada.
+                    </div>
+                  )}
+                </div>
+              )}
               {error && <div className="carga-error">{error}</div>}
               {status === 'uploading' && (
                 <div className="carga-progress">
@@ -369,12 +484,31 @@ function Dashboard({ user, onLogout }) {
                 </div>
               )}
               <button
-                onClick={upload}
-                disabled={status === 'uploading' || !csv || validationErrors.length > 0}
+                onClick={review ? upload : prepareReview}
+                disabled={
+                  ['uploading', 'reviewing'].includes(status) || !csv || validationErrors.length > 0
+                }
               >
-                <UploadCloud size={19} />
-                {status === 'uploading' ? ` Publicando ${progress}%` : ' Publicar catálogo'}
+                {review ? <UploadCloud size={19} /> : <ShieldCheck size={19} />}
+                {status === 'uploading'
+                  ? ` Publicando ${progress}%`
+                  : status === 'reviewing'
+                    ? ' Revisando…'
+                    : review
+                      ? ' Confirmar publicación'
+                      : ' Revisar cambios'}
               </button>
+              {review && status !== 'uploading' && (
+                <button
+                  className="carga-edit"
+                  onClick={() => {
+                    setReview(null)
+                    setStatus('idle')
+                  }}
+                >
+                  Volver a editar
+                </button>
+              )}
             </aside>
           </div>
         )}
@@ -399,8 +533,6 @@ export function CargaApp() {
     else setUser(null)
   }
   return (
-    <div className="carga">
-      {user ? <Dashboard user={user} onLogout={logout} /> : <Login onDemo={setUser} />}
-    </div>
+    <div className="carga">{user ? <Dashboard user={user} onLogout={logout} /> : <Login />}</div>
   )
 }

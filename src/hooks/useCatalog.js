@@ -4,6 +4,7 @@ import { categories as localCategories, products as localProducts } from '../cat
 export function useCatalog() {
   const [products, setProducts] = useState(localProducts)
   const [source, setSource] = useState('local')
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let active = true
@@ -24,6 +25,8 @@ export function useCatalog() {
         }
       } catch (error) {
         console.warn('No se pudo cargar el catálogo de Firebase; se usa el local.', error)
+      } finally {
+        if (active) setLoading(false)
       }
     }
     load()
@@ -38,5 +41,5 @@ export function useCatalog() {
     return names.map((name) => ({ id: name, name }))
   }, [products, source])
 
-  return { products, categories, source }
+  return { products, categories, source, loading }
 }
