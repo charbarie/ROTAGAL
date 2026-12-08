@@ -2,10 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.email == 'char.barie@gmail.com'; }
     function owns(data) { return signedIn() && data.userId == request.auth.uid; }
     function validUpload() {
-      return request.resource.data.keys().hasAll(['userId','userEmail','batchId','csv','photos','photoCount','rowCount','status','createdAt'])
-        && request.resource.data.keys().hasOnly(['userId','userEmail','batchId','csv','photos','photoCount','rowCount','status','createdAt'])
+      return request.resource.data.keys().hasAll(['userId','userEmail','batchId','csv','photos','photoCount','rowCount','mode','createdCount','updatedCount','deactivatedCount','matchedPhotoCount','unmatchedPhotoCount','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['userId','userEmail','batchId','csv','photos','photoCount','rowCount','mode','createdCount','updatedCount','deactivatedCount','matchedPhotoCount','unmatchedPhotoCount','status','createdAt'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.userEmail == request.auth.token.email
         && request.resource.data.batchId is string
@@ -17,6 +18,17 @@ service cloud.firestore {
         && request.resource.data.photoCount == request.resource.data.photos.size()
         && request.resource.data.rowCount is int
         && request.resource.data.rowCount >= 0
+        && request.resource.data.mode in ['update', 'replace']
+        && request.resource.data.createdCount is int
+        && request.resource.data.createdCount >= 0
+        && request.resource.data.updatedCount is int
+        && request.resource.data.updatedCount >= 0
+        && request.resource.data.deactivatedCount is int
+        && request.resource.data.deactivatedCount >= 0
+        && request.resource.data.matchedPhotoCount is int
+        && request.resource.data.matchedPhotoCount >= 0
+        && request.resource.data.unmatchedPhotoCount is int
+        && request.resource.data.unmatchedPhotoCount >= 0
         && request.resource.data.status == 'pendiente'
         && request.resource.data.createdAt == request.time;
     }
@@ -36,6 +48,51 @@ service cloud.firestore {
         && request.resource.data.stock is number
         && request.resource.data.active is bool;
       allow delete: if false;
+    }
+    match /eventos/{eventId} {
+      allow create: if request.resource.data.keys().hasAll(['type','sessionId','createdAt'])
+        && request.resource.data.keys().hasOnly(['type','sessionId','createdAt','productId','productName','query','resultCount','cartCount','total','orderNumber','channel'])
+        && request.resource.data.type in ['catalog_view','search','product_view','add_to_cart','checkout_started','whatsapp_opened','order_recorded']
+        && request.resource.data.sessionId is string
+        && request.resource.data.sessionId.size() >= 8
+        && request.resource.data.sessionId.size() <= 80
+        && request.resource.data.createdAt == request.time
+        && (!('productId' in request.resource.data) || request.resource.data.productId is string)
+        && (!('productName' in request.resource.data) || (request.resource.data.productName is string && request.resource.data.productName.size() <= 120))
+        && (!('query' in request.resource.data) || (request.resource.data.query is string && request.resource.data.query.size() <= 80))
+        && (!('resultCount' in request.resource.data) || (request.resource.data.resultCount is int && request.resource.data.resultCount >= 0))
+        && (!('cartCount' in request.resource.data) || (request.resource.data.cartCount is int && request.resource.data.cartCount >= 0))
+        && (!('total' in request.resource.data) || (request.resource.data.total is number && request.resource.data.total >= 0))
+        && (!('orderNumber' in request.resource.data) || request.resource.data.orderNumber is string)
+        && (!('channel' in request.resource.data) || request.resource.data.channel is string);
+      allow read: if admin();
+      allow update, delete: if false;
+    }
+    match /pedidos/{orderId} {
+      allow create: if request.resource.data.keys().hasAll(['orderNumber','clientCreatedAt','createdAt','customer','items','total','currency','channel'])
+        && request.resource.data.keys().hasOnly(['orderNumber','clientCreatedAt','createdAt','customer','items','total','currency','channel'])
+        && request.resource.data.orderNumber == orderId
+        && request.resource.data.orderNumber is string
+        && request.resource.data.clientCreatedAt is string
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.customer is map
+        && request.resource.data.customer.keys().hasAll(['name','phone'])
+        && request.resource.data.customer.keys().hasOnly(['name','phone'])
+        && request.resource.data.customer.name is string
+        && request.resource.data.customer.name.size() >= 1
+        && request.resource.data.customer.name.size() <= 120
+        && request.resource.data.customer.phone is string
+        && request.resource.data.customer.phone.size() >= 6
+        && request.resource.data.customer.phone.size() <= 40
+        && request.resource.data.items is list
+        && request.resource.data.items.size() >= 1
+        && request.resource.data.items.size() <= 100
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0
+        && request.resource.data.currency == 'ARS'
+        && request.resource.data.channel in ['whatsapp','api'];
+      allow read: if admin();
+      allow update, delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }

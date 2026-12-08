@@ -5,6 +5,7 @@ import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import Papa from 'papaparse'
 import {
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
   FileSpreadsheet,
   Image,
@@ -21,6 +22,7 @@ import {
   validateInventoryCsv,
 } from '../utils/catalogUpload'
 import { auth, db, firebaseReady, storage } from './firebase'
+import { TrackingDashboard } from './TrackingDashboard'
 import './carga.css'
 
 const bytes = (value) => `${(value / 1024 / 1024).toFixed(value > 1048576 ? 1 : 2)} MB`
@@ -177,7 +179,7 @@ function Drop({ csv, onFiles }) {
   )
 }
 
-function Dashboard({ user, onLogout }) {
+function Dashboard({ user, onLogout, onTracking }) {
   const [csv, setCsv] = useState(null),
     [photos, setPhotos] = useState([]),
     [rows, setRows] = useState([])
@@ -289,6 +291,12 @@ function Dashboard({ user, onLogout }) {
         photos: uploaded,
         photoCount: photos.length,
         rowCount: rows.length,
+        mode,
+        createdCount: review.created,
+        updatedCount: review.updated,
+        deactivatedCount: review.deactivated,
+        matchedPhotoCount: review.matchedPhotos,
+        unmatchedPhotoCount: review.unmatchedPhotos.length,
         status: 'pendiente',
         createdAt: serverTimestamp(),
       })
@@ -317,6 +325,9 @@ function Dashboard({ user, onLogout }) {
         <Logo />
         <div>
           <span>{user.email}</span>
+          <button className="header-action" onClick={onTracking}>
+            <BarChart3 size={17} /> Seguimiento
+          </button>
           <button onClick={onLogout} title="Cerrar sesión">
             <LogOut />
           </button>
@@ -517,9 +528,30 @@ function Dashboard({ user, onLogout }) {
   )
 }
 
+function TrackingView({ user, onLogout, onPublish }) {
+  return (
+    <div>
+      <header className="carga-header">
+        <Logo />
+        <div>
+          <span>{user.email}</span>
+          <button className="header-action" onClick={onPublish}>
+            <UploadCloud size={17} /> Publicar
+          </button>
+          <button onClick={onLogout} title="Cerrar sesión">
+            <LogOut />
+          </button>
+        </div>
+      </header>
+      <TrackingDashboard user={user} />
+    </div>
+  )
+}
+
 export function CargaApp() {
   const [user, setUser] = useState(null),
     [checking, setChecking] = useState(firebaseReady)
+  const [view, setView] = useState('publish')
   useEffect(() => {
     if (!auth) return
     return onAuthStateChanged(auth, (current) => {
@@ -533,6 +565,16 @@ export function CargaApp() {
     else setUser(null)
   }
   return (
-    <div className="carga">{user ? <Dashboard user={user} onLogout={logout} /> : <Login />}</div>
+    <div className="carga">
+      {user ? (
+        view === 'tracking' ? (
+          <TrackingView user={user} onLogout={logout} onPublish={() => setView('publish')} />
+        ) : (
+          <Dashboard user={user} onLogout={logout} onTracking={() => setView('tracking')} />
+        )
+      ) : (
+        <Login />
+      )}
+    </div>
   )
 }

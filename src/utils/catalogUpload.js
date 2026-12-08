@@ -62,7 +62,8 @@ export function validateInventoryCsv(rows, fields = []) {
     if (!Number.isFinite(price) || price < 0) rowErrors.push('Precio de Venta inválido')
 
     if (rowErrors.length) {
-      errors.push(`Fila ${line}: ${rowErrors.join(', ')}.`)
+      const location = code ? `Fila ${line} (ID ${code})` : `Fila ${line}`
+      errors.push(`${location}: ${rowErrors.join(', ')}.`)
       return
     }
 
@@ -92,10 +93,10 @@ export function analyzeCatalogUpload({ rows, photoNames = [], existingProducts =
   const deactivated =
     mode === 'replace'
       ? existingProducts.filter(
-          (product) =>
-            product.active !== false &&
-            !incomingCodes.has(cleanCsvValue(product.code || product.id)),
-        )
+        (product) =>
+          product.active !== false &&
+          !incomingCodes.has(cleanCsvValue(product.code || product.id)),
+      )
       : []
   const newWithoutPhoto = created.filter(
     (code) => !matchedPhotoCodes.includes(code) && !existingByCode.get(code)?.imageUrl,

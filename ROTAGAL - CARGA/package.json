@@ -1,0 +1,30 @@
+{
+  "name": "rotagal-carga",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "4.4.1",
+    "firebase": "^12.17.1",
+    "lucide-react": "latest",
+    "papaparse": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "vite": "6.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.22.0",
+    "@tailwindcss/vite": "latest",
+    "eslint": "9.22.0",
+    "eslint-plugin-react-hooks": "latest",
+    "eslint-plugin-react-refresh": "latest",
+    "globals": "latest",
+    "tailwindcss": "latest"
+  }
+}

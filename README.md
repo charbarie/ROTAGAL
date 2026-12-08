@@ -2,7 +2,7 @@
 
 Catálogo responsive con 566 productos, búsqueda, filtros, paginación, carrito persistente y preparación de pedidos.
 
-El proyecto final también incluye el portal operativo de carga en `/carga`, con autenticación, CSV, fotografías y almacenamiento en Firebase. Sin variables de Firebase, el portal funciona en modo demostración.
+El proyecto final también incluye el portal operativo de carga en `/carga`, con autenticación, CSV, fotografías, seguimiento y almacenamiento en Firebase. Sin variables de Firebase, el portal bloquea el acceso para evitar publicaciones simuladas.
 
 ## Desarrollo
 
@@ -43,6 +43,14 @@ Clave,Unidad,Nombre del producto,Cantidad,Precio de Venta,Categoría
 No se publican archivos con claves vacías o repetidas, nombres vacíos, stock negativo ni precios inválidos. Una categoría vacía se publica como `VARIOS`.
 
 El frontend hará un `POST` JSON y vaciará el carrito solamente después de recibir una respuesta HTTP exitosa. Las claves privadas deben permanecer en el backend, nunca en variables `VITE_*`.
+
+## Seguimiento
+
+El catálogo registra eventos anónimos de navegación en `eventos`: visitas, búsquedas, vistas de producto, agregados al carrito, inicio del checkout y apertura de WhatsApp. No se guardan IPs ni datos del cliente en estos eventos.
+
+Cuando una persona confirma que envió su pedido por WhatsApp, se guarda una copia inmutable en `pedidos`. El nombre y el teléfono sólo pueden ser leídos por la cuenta administradora configurada en las reglas de Firestore.
+
+La sección **Seguimiento** de `/carga` muestra métricas de uso, pedidos, productos consultados, búsquedas sin resultado e historial detallado de publicaciones. Las estadísticas comienzan a acumularse desde la activación de esta funcionalidad; no reconstruyen actividad anterior.
 
 ## Imágenes
 

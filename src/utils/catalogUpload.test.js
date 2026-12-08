@@ -37,11 +37,11 @@ describe('carga de inventario', () => {
     assert.match(missing.errors[0], /Faltan columnas obligatorias/)
 
     const invalid = validateInventoryCsv(
-      [validRow, { ...validRow, Cantidad: '-1' }],
+      [validRow, { ...validRow, Clave: '002', Cantidad: '-1' }],
       REQUIRED_CSV_COLUMNS,
     )
-    assert.match(invalid.errors.join(' '), /Clave duplicada/)
     assert.match(invalid.errors.join(' '), /Cantidad inválida/)
+    assert.match(invalid.errors.join(' '), /Fila 3 \(ID 002\)/)
   })
 
   it('asocia fotografías por el código exacto del archivo', () => {

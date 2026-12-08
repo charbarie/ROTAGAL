@@ -9,6 +9,7 @@ import {
   submitOrder,
 } from '../utils/orders'
 import { ModalShell } from './ModalShell'
+import { logUsageEvent, recordOrder } from '../utils/analytics'
 
 export function CheckoutModal({
   open,
@@ -44,6 +45,7 @@ export function CheckoutModal({
       const result = await submitOrder(nextOrder, controller.signal)
 
       if (result.mode === 'api') {
+        await recordOrder(nextOrder, 'api')
         onOrderConfirmed()
         setPhase('success')
         return
@@ -52,6 +54,12 @@ export function CheckoutModal({
       const popup = window.open(buildWhatsAppUrl(whatsappNumber, nextOrder), '_blank')
       if (!popup) throw new Error('El navegador bloqueó la ventana de WhatsApp.')
       popup.opener = null
+      void logUsageEvent('whatsapp_opened', {
+        orderNumber: nextOrder.orderNumber,
+        channel: 'whatsapp',
+        cartCount: nextOrder.items.reduce((sum, item) => sum + item.quantity, 0),
+        total: nextOrder.total,
+      })
       setPhase('whatsapp')
     } catch (submitError) {
       setError(
@@ -65,9 +73,19 @@ export function CheckoutModal({
     }
   }
 
-  function confirmWhatsApp() {
-    onOrderConfirmed()
-    setPhase('success')
+  async function confirmWhatsApp() {
+    setError('')
+    setPhase('submitting')
+    try {
+      await recordOrder(order, 'whatsapp')
+      onOrderConfirmed()
+      setPhase('success')
+    } catch {
+      setError(
+        'El mensaje pudo enviarse, pero no logramos registrar el pedido. Intentá nuevamente.',
+      )
+      setPhase('whatsapp')
+    }
   }
 
   const isSubmitting = phase === 'submitting'
@@ -109,6 +127,11 @@ export function CheckoutModal({
             Abrimos WhatsApp con el pedido <b>{order?.orderNumber}</b>. El carrito todavía está
             guardado.
           </p>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           <button type="button" className="primary full" onClick={confirmWhatsApp}>
             Ya envié el mensaje
           </button>

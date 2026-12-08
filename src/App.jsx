@@ -23,6 +23,7 @@ import { ProductCard } from './components/ProductCard'
 import { ProductModal } from './components/ProductModal'
 import { useCart } from './hooks/useCart'
 import { useCatalog } from './hooks/useCatalog'
+import { logUsageEvent } from './utils/analytics'
 import { filterAndSortProducts } from './utils/catalogFilters'
 import { formatMoney } from './utils/currency'
 
@@ -65,6 +66,10 @@ export function App() {
   }
 
   useEffect(() => {
+    void logUsageEvent('catalog_view')
+  }, [])
+
+  useEffect(() => {
     function handleKeyDown(event) {
       const tagName = document.activeElement?.tagName
       const isTyping =
@@ -104,6 +109,18 @@ export function App() {
     })
   }, [products, search, category, sort])
 
+  useEffect(() => {
+    const query = search.trim()
+    if (loading || query.length < 2) return undefined
+    const timeout = setTimeout(() => {
+      void logUsageEvent('search', {
+        query: query.slice(0, 80),
+        resultCount: filteredProducts.length,
+      })
+    }, 900)
+    return () => clearTimeout(timeout)
+  }, [filteredProducts.length, loading, search])
+
   const categoriesWithCount = useMemo(
     () =>
       categories.map((item) => ({
@@ -120,7 +137,20 @@ export function App() {
 
   function addProduct(product) {
     add(product)
+    void logUsageEvent('add_to_cart', {
+      productId: product.id,
+      productName: product.name.slice(0, 120),
+      cartCount: count + 1,
+    })
     setToast(`${product.name} agregado`)
+  }
+
+  function openProduct(product) {
+    setSelected(product)
+    void logUsageEvent('product_view', {
+      productId: product.id,
+      productName: product.name.slice(0, 120),
+    })
   }
 
   function updateSearch(value) {
@@ -163,6 +193,11 @@ export function App() {
       '_blank',
       'noopener,noreferrer',
     )
+    void logUsageEvent('whatsapp_opened', {
+      channel: 'quick_cart',
+      cartCount: count,
+      total,
+    })
   }
 
   const pageNumbers = Array.from({ length: pageCount }, (_, index) => index).filter(
@@ -379,7 +414,7 @@ export function App() {
                 onAdd={addProduct}
                 onIncrement={increment}
                 onDecrement={decrement}
-                onOpen={setSelected}
+                onOpen={openProduct}
               />
             ))}
           </div>
@@ -538,6 +573,7 @@ export function App() {
         onCheckout={() => {
           setCartOpen(false)
           setCheckoutOpen(true)
+          void logUsageEvent('checkout_started', { cartCount: count, total })
         }}
         onWhatsApp={openCartWhatsApp}
       />
